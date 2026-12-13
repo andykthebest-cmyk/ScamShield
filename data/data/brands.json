@@ -1,0 +1,19 @@
+[
+  {"names": ["paytm"], "domains": ["paytm.com", "paytmbank.com"]},
+  {"names": ["phonepe"], "domains": ["phonepe.com"]},
+  {"names": ["gpay", "googlepay"], "domains": ["pay.google.com", "google.com"]},
+  {"names": ["sbi"], "domains": ["sbi.co.in", "onlinesbi.sbi", "sbicard.com", "sbi.bank.in"]},
+  {"names": ["hdfc", "hdfcbank"], "domains": ["hdfcbank.com", "hdfc.com"]},
+  {"names": ["icici", "icicibank"], "domains": ["icicibank.com", "icici.com"]},
+  {"names": ["axis", "axisbank"], "domains": ["axisbank.com"]},
+  {"names": ["kotak"], "domains": ["kotak.com"]},
+  {"names": ["pnb"], "domains": ["pnbindia.in"]},
+  {"names": ["npci", "bhim"], "domains": ["npci.org.in", "bhimupi.org.in"]},
+  {"names": ["amazon"], "domains": ["amazon.in", "amazon.com"]},
+  {"names": ["flipkart"], "domains": ["flipkart.com"]},
+  {"names": ["irctc"], "domains": ["irctc.co.in", "irctc.com"]},
+  {"names": ["uidai", "aadhaar"], "domains": ["uidai.gov.in"]},
+  {"names": ["jio"], "domains": ["jio.com"]},
+  {"names": ["airtel"], "domains": ["airtel.in"]},
+  {"names": ["indiapost"], "domains": ["indiapost.gov.in"]}
+]
