@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ScamShield: is this message a scam?</title>
+<meta name="claude:search" content="ScamShield checks a pasted SMS, WhatsApp or email message for scam signs common in India, such as fake KYC, OTP requests, digital arrest threats, prize and job scams and fake bank links. It shows a risk score, highlights the warning signs and gives advice. Runs fully in the browser, nothing is sent anywhere.">
+<style>
+:root{--bg:#f4f6fb;--surface:#fff;--ink:#14213d;--muted:#5a6785;--line:#d9dfee;--accent:#2a4fd6;--on-accent:#fff;--high:#c62f2f;--moderate:#b86e00;--info:#1c6fb8;--low:#1a8a5a;--mark:#ffe08a;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1424;--surface:#17203a;--ink:#e8edfb;--muted:#94a3c8;--line:#2a3556;--accent:#7c9bff;--on-accent:#0e1424;--high:#ff7070;--moderate:#ffb44d;--info:#6ab6ff;--low:#4fd69a;--mark:#6b5a12;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1424;--surface:#17203a;--ink:#e8edfb;--muted:#94a3c8;--line:#2a3556;--accent:#7c9bff;--on-accent:#0e1424;--high:#ff7070;--moderate:#ffb44d;--info:#6ab6ff;--low:#4fd69a;--mark:#6b5a12;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:24px 16px 40px}
+h1{font-size:2.2rem;margin:0 0 6px;letter-spacing:-.02em}
+h2{font-size:1rem;margin:0 0 6px}
+.lead{color:var(--muted);margin:0 0 18px}
+textarea{width:100%;padding:12px;font:inherit;border-radius:10px;resize:vertical;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+textarea:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.chips button{padding:6px 12px;border-radius:999px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-size:.85rem;cursor:pointer}
+.primary{width:100%;padding:14px;font-size:1.05rem;font-weight:700;border:none;border-radius:10px;background:var(--accent);color:var(--on-accent);cursor:pointer}
+#out{margin-top:18px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.meter{height:12px;background:var(--line);border-radius:6px;overflow:hidden;margin:8px 0}
+.meter>div{height:100%}
+.verdict{font-size:1.25rem;font-weight:800}
+.verdict small{font-weight:400;color:var(--muted);font-size:.9rem}
+.high{color:var(--high)}.moderate{color:var(--moderate)}.low{color:var(--low)}
+.fill-high{background:var(--high)}.fill-moderate{background:var(--moderate)}.fill-low{background:var(--low)}
+.msgbox{margin:0;white-space:pre-wrap;word-break:break-word}
+mark{background:var(--mark);color:inherit;padding:0 2px;border-radius:3px}
+.reason{border-left:6px solid;padding:8px 12px;margin-bottom:8px;background:var(--surface);border-radius:6px}
+.reason.high{border-color:var(--high)}.reason.moderate{border-color:var(--moderate)}.reason.info{border-color:var(--info)}
+.reason h3{margin:0;font-size:.98rem}
+.reason p{margin:2px 0 0;color:var(--muted);font-size:.9rem;word-break:break-word}
+.tips{margin:6px 0 0;padding-left:20px}
+.muted{color:var(--muted);font-size:.9rem;margin:6px 0 0}
+.err{color:var(--high)}
+.help{margin-top:22px;padding:14px;border-radius:10px;border:1px dashed var(--high)}
+.help p{margin:0}
+footer{color:var(--muted);font-size:.82rem;margin-top:16px}
+</style>
+</head>
+<body>
+<main>
+<h1>ScamShield</h1>
+<p class="lead">Paste an SMS, WhatsApp or email message. Find out if it is a scam before you click, reply or pay.</p>
+<textarea id="msg" rows="6" maxlength="2000" placeholder="Paste the message here" aria-label="Message to check"></textarea>
+<div class="chips" id="chips"></div>
+<button id="scan" class="primary" type="button">Check this message</button>
+<section id="out" aria-live="polite"></section>
+<section class="help">
+<h2>Already lost money or shared an OTP?</h2>
+<p>Call <strong>1930</strong> (National Cyber Crime Helpline) right away and report at <strong>cybercrime.gov.in</strong>. Contact your bank at the same time. The first hour matters most.</p>
+</section>
+<footer>Educational project. Your message stays on your device. A low score does not prove a message is safe. Never share OTPs or PINs.</footer>
+</main>
+
+<script>
+"use strict";
+// ================= DATA (same as data/rules.json and data/brands.json) =================
+// [category, title, weight, advice, phrases]
+const RULES=[
+["otp","Asks for your OTP",40,"Never share an OTP with anyone. Banks, UPI apps and government offices never ask for it.",["share your otp","send me the otp","send otp to","tell me the otp","give me the otp","otp is required","enter otp on the link"]],
+["upi_pin","Asks for a PIN or card details",40,"Your UPI PIN, ATM PIN and CVV are for you alone. No genuine person or company will ask for them.",["enter your upi pin","share your upi pin","send your pin","atm pin","cvv number","share your cvv","card number and expiry"]],
+["receive_trick","Tricks you into paying while saying you will receive",35,"You never need a PIN, a QR scan or an approval to receive money. Those steps send money out.",["scan this qr to receive","enter pin to receive","to receive money","accept the collect request","approve the collect request","approve the request to get"]],
+["kyc_block","Threatens to block your account or asks for KYC",25,"Banks do not ask for KYC through SMS links. Visit the branch or use the official app you installed yourself.",["kyc expired","kyc update","update kyc","kyc pending","complete your kyc","account will be blocked","account will be suspended","account is blocked","sim will be blocked","pan card update","update your pan"]],
+["urgency","Pressure to act fast",12,"Scammers rush you so you cannot think. Pause and verify first.",["immediately","within 24 hours","urgent","act now","last warning","expires today","final notice","today only","right now"]],
+["prize","Promises a prize or reward",30,"Real prizes never ask you to pay or share bank details first.",["you have won","lucky draw","lottery","congratulations you","claim your reward","free gift","you are selected","cashback of rs","kbc"]],
+["job_scam","Offers easy money or a fake job",28,"Genuine jobs do not pay you for liking videos or ask for a deposit.",["work from home","part time job","daily income","earn rs per day","task and earn","like and earn","youtube likes","telegram group","earn money online"]],
+["remote_access","Asks you to install an app or share your screen",40,"Never install an app or share your screen at a stranger’s request. It lets them see your OTPs and empty your account.",["anydesk","teamviewer","quicksupport","install this app","download apk","screen sharing","share your screen"]],
+["threat","Threatens arrest or legal action",35,"No agency arrests or fines people over a phone or video call. Digital arrest is always a scam. Hang up and call 1930.",["arrest warrant","cbi","police case","narcotics","digital arrest","legal action","customs department","do not tell anyone","do not disconnect the call","stay on the call"]],
+["fee_request","Asks for a fee before giving you something",30,"Anyone asking for a fee before giving you money, a prize or a job is a scammer.",["processing fee","registration fee","refundable deposit","customs fee","clearance fee","pay a small fee"]],
+["utility_threat","Threatens to cut electricity or gas",30,"Utility offices do not cut power on the same day through a personal number. Check the official website or app.",["electricity will be disconnected","power will be cut","electricity bill not paid","connection will be cut","gas connection will be cut"]],
+["loan","Offers a suspicious loan",20,"Loan apps that ask for your contacts, photos or an advance fee are traps.",["instant loan","loan approved","pre approved loan","loan without documents"]],
+["click_link","Tells you to click a link",12,"Do not open links in unexpected messages. Type the official website yourself.",["click the link","click here","click below","tap the link","open the link"]],
+["payment_ask","Asks you to send money",10,"Do not send money because of a message. Call the person or company on a number you already trust.",["pay rs","send rs","transfer rs","pay now"]],
+["generic_greeting","Generic greeting",6,"Real banks usually address you by name.",["dear customer","dear user","dear sir madam","dear valued customer"]]];
+// [names, official domains]
+const BRANDS=[
+[["paytm"],["paytm.com","paytmbank.com"]],[["phonepe"],["phonepe.com"]],[["gpay","googlepay"],["pay.google.com","google.com"]],
+[["sbi"],["sbi.co.in","onlinesbi.sbi","sbicard.com","sbi.bank.in"]],[["hdfc","hdfcbank"],["hdfcbank.com","hdfc.com"]],
+[["icici","icicibank"],["icicibank.com","icici.com"]],[["axis","axisbank"],["axisbank.com"]],[["kotak"],["kotak.com"]],
+[["pnb"],["pnbindia.in"]],[["npci","bhim"],["npci.org.in","bhimupi.org.in"]],[["amazon"],["amazon.in","amazon.com"]],
+[["flipkart"],["flipkart.com"]],[["irctc"],["irctc.co.in","irctc.com"]],[["uidai","aadhaar"],["uidai.gov.in"]],
+[["jio"],["jio.com"]],[["airtel"],["airtel.in"]],[["indiapost"],["indiapost.gov.in"]]];
+const SHORT=["bit.ly","tinyurl.com","t.co","goo.gl","is.gd","cutt.ly","rb.gy","tiny.cc","shorturl.at","ow.ly"];
+const ODD=["xyz","top","click","live","shop","vip","icu","buzz","site","online","link","cfd","sbs","tk","ml","ga","cf","gq","page","ink","store"];
+const COMMON=["com","in","net","org","info","app"];
+
+// ================= LINK SCANNER (port of c/urlscan.c) =================
+function lev(a,b){let p=Array.from({length:b.length+1},(_,j)=>j);for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]}
+function brandFlags(host,flags){
+const toks=host.match(/[a-z]+/g)||[];
+for(const [names,domains] of BRANDS){
+if(domains.some(d=>host===d||host.endsWith("."+d)))continue;
+brand:for(const n of names)for(const t of toks){
+if(t===n||(n.length>=4&&t.includes(n))){flags.push("fake_brand:"+n);break brand}
+if(n.length>=5){const d=lev(t,n);if(d>=1&&d<=(n.length>7?2:1)){flags.push("lookalike:"+n);break brand}}}}}
+function scanLinks(text){
+const found=[];
+for(let tok of text.split(/\s+/)){
+tok=tok.replace(/^[(<\["']+/,"").replace(/[.,;:!?)>\]"']+$/,"");
+if(tok.length<4||tok.length>400)continue;
+const low=tok.toLowerCase();let rest=low,scheme=false,httpOnly=false;
+if(low.startsWith("https://")){rest=low.slice(8);scheme=true}
+else if(low.startsWith("http://")){rest=low.slice(7);scheme=true;httpOnly=true}
+else if(low.startsWith("www."))scheme=true;
+const cut=rest.search(/[\/?#]/),auth=cut<0?rest:rest.slice(0,cut);
+const ai=auth.lastIndexOf("@"),at=ai>=0;
+const host=(at?auth.slice(ai+1):auth).split(":")[0];
+if(!host)continue;
+const ip=/^\d+\.\d+\.\d+\.\d+$/.test(host),dot=host.lastIndexOf(".");
+if(!ip&&dot<0)continue;
+const tld=dot<0?"":host.slice(dot+1),short=SHORT.includes(host),odd=ODD.includes(tld);
+const known=odd||COMMON.includes(tld)||short;
+if(ip){if(!scheme)continue}else if(!scheme&&!known)continue;
+const flags=[];
+if(ip)flags.push("ip_host");if(httpOnly)flags.push("http_only");if(at)flags.push("at_sign");
+if(host.includes("xn--"))flags.push("punycode");if(short)flags.push("shortener");if(odd)flags.push("odd_tld");
+if((host.match(/-/g)||[]).length>=3)flags.push("many_hyphens");if(host.length>40)flags.push("long_domain");
+if(!ip)brandFlags(host,flags);
+found.push([tok,flags]);}
+return found}
+
+// ================= RULE ENGINE (port of cpp/engine.cpp) =================
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+const rank=s=>s==="high"?0:s==="moderate"?1:2;
+function flagInfo(fl){const [k,arg=""]=fl.split(":");
+switch(k){
+case"ip_host":return[25,"uses a raw IP address instead of a website name"];
+case"at_sign":return[20,"hides the real website behind an @ sign"];
+case"punycode":return[25,"uses look-alike foreign characters in the web address"];
+case"shortener":return[15,"is a shortened link, so you cannot see where it goes"];
+case"odd_tld":return[15,"ends in a cheap address often used by scammers"];
+case"many_hyphens":return[10,"has many hyphens, common in fake sites"];
+case"http_only":return[10,"is not secure (http, not https)"];
+case"long_domain":return[8,"has an unusually long web address"];
+case"fake_brand":return[35,"pretends to be "+arg+" but is not its official site"];
+case"lookalike":return[35,"looks like a misspelt copy of "+arg];}
+return[0,""]}
+function analyze(text){
+const hay=" "+norm(text)+" ",reasons=[],tips=[];let score=0,hitCats=0,urgency=false;
+for(const [cat,title,w,advice,phrases] of RULES){
+const v=phrases.filter(p=>hay.includes(" "+norm(p)+" "));
+if(!v.length)continue;
+hitCats++;if(cat==="urgency")urgency=true;
+score+=w+Math.min(10,5*(v.length-1));
+const sev=w>=30?"high":w>=15?"moderate":"info";
+reasons.push({rank:rank(sev),severity:sev,title,detail:"Found: "+v.map(p=>"“"+p+"”").join(", "),marks:v});
+if(!tips.includes(advice))tips.push(advice);}
+let urlScore=0,flagged=0;
+for(const [url,flags] of scanLinks(text)){
+let sum=0;const desc=[];
+for(const fl of flags){const [wt,d]=flagInfo(fl);if(wt){sum+=wt;desc.push(d)}}
+if(!sum)continue;
+flagged++;urlScore=Math.max(urlScore,Math.min(60,sum));
+const sev=sum>=30?"high":"moderate";
+reasons.push({rank:rank(sev),severity:sev,title:"Suspicious link",detail:"This link "+desc.join("; ")+".",marks:[url]});}
+if(flagged>1)urlScore=Math.min(60,urlScore+5*(flagged-1));
+score+=urlScore;
+const linkTip="Do not open links in unexpected messages. Type the official website yourself.";
+if(urlScore>0&&!tips.includes(linkTip))tips.push(linkTip);
+if(urgency&&hitCats>=2){score+=15;reasons.push({rank:1,severity:"moderate",title:"Pressure plus a request",detail:"Rushing you while asking for something is the classic scam pattern.",marks:[]})}
+if(urlScore>0&&hitCats>0){score+=10;reasons.push({rank:1,severity:"moderate",title:"Link plus a request",detail:"A suspicious link combined with scam wording is a strong warning sign.",marks:[]})}
+score=Math.min(score,100);
+reasons.sort((a,b)=>a.rank-b.rank);
+return{score,level:score>=60?"high":score>=30?"moderate":"low",reasons,advice:tips}}
+
+// ================= UI =================
+const $=id=>document.getElementById(id);
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+const SAMPLES=[
+["Fake KYC SMS","Dear customer, your SBI account will be blocked today. Update KYC immediately: http://sbi-kyc-update.xyz/login"],
+["Digital arrest call","This is CBI. A parcel in your name has narcotics. You are under digital arrest. Install AnyDesk and do not tell anyone."],
+["Lottery prize","Congratulations! You have won Rs 25,00,000 in the KBC lucky draw. Pay Rs 5000 processing fee to claim your reward."],
+["Real bank OTP","Your OTP for login is 483920. Do not share it with anyone. - HDFC Bank"]];
+for(const [label,text] of SAMPLES){const b=el("button",null,label);b.type="button";b.onclick=()=>{$("msg").value=text;$("scan").click()};$("chips").append(b)}
+const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+const pat=m=>m.split(/[^a-z0-9]+/i).filter(Boolean).map(esc).join("[^a-z0-9]+");
+function highlight(text,marks){
+const box=el("p","msgbox");
+const pats=[...new Set(marks)].map(pat).filter(Boolean).sort((a,b)=>b.length-a.length);
+if(!pats.length){box.textContent=text;return box}
+const re=new RegExp(pats.join("|"),"gi");let last=0,m;
+while((m=re.exec(text))){if(!m[0].length){re.lastIndex++;continue}box.append(text.slice(last,m.index),el("mark",null,m[0]));last=m.index+m[0].length}
+box.append(text.slice(last));return box}
+const VERDICT={high:"Very likely a scam",moderate:"Suspicious",low:"No strong scam signs"};
+$("scan").onclick=()=>{
+const out=$("out");out.replaceChildren();
+const text=$("msg").value.trim().slice(0,2000);
+if(text.length<5){out.append(el("p","err","Paste a message first."));return}
+const r=analyze(text);
+const top=el("div","panel"),v=el("div","verdict "+r.level,VERDICT[r.level]);
+v.append(el("small",null,"  risk score "+r.score+" / 100"));
+const meter=el("div","meter"),fill=el("div","fill-"+r.level);fill.style.width=Math.max(r.score,3)+"%";meter.append(fill);
+top.append(v,meter);
+if(r.level==="low")top.append(el("p","muted","That does not prove it is safe. Never share an OTP or PIN, and do not pay because of a message."));
+out.append(top);
+const msg=el("div","panel");msg.append(el("h2",null,"Your message, with warning signs marked"),highlight(text,r.reasons.flatMap(x=>x.marks)));out.append(msg);
+for(const x of r.reasons){const c=el("div","reason "+x.severity);c.append(el("h3",null,x.title),el("p",null,x.detail));out.append(c)}
+if(r.advice.length){const t=el("div","panel");t.append(el("h2",null,"What to do"));const ul=el("ul","tips");for(const a of r.advice)ul.append(el("li",null,a));t.append(ul);out.append(t)}
+};
+</script>
+</body>
+</html>
